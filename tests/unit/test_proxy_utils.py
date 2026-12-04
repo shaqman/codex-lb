@@ -26302,7 +26302,9 @@ async def test_prepare_websocket_response_create_request_does_not_infer_previous
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("compaction", [False, True])
-async def test_prepare_websocket_response_create_request_injects_anchor_for_codex_session_full_replay(monkeypatch, compaction):
+async def test_prepare_websocket_response_create_request_injects_anchor_for_codex_session_full_replay(
+    monkeypatch, compaction
+):
     request_logs = _RequestLogsRecorder()
     service = proxy_service.ProxyService(_repo_factory(request_logs))
     reserve_usage = AsyncMock(return_value=None)
