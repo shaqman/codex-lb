@@ -348,7 +348,10 @@ from app.modules.proxy.http_bridge_forwarding import (
 from app.modules.proxy.http_bridge_forwarding import (
     OwnerForwardRelayFailure as OwnerForwardRelayFailure,
 )
-from app.modules.proxy.replay_safety import responses_payload_is_account_neutral_fresh_replay
+from app.modules.proxy.replay_safety import (
+    responses_input_items_are_self_contained_fresh_replay,
+    responses_payload_is_account_neutral_fresh_replay,
+)
 
 
 def _facade() -> Any:
@@ -571,6 +574,16 @@ def _websocket_continuity_anchor_for_payload(
         stored_count=stored_count,
         stored_fingerprint=continuity_state.last_completed_input_prefix_fingerprint,
     ):
+        return None
+    input_items = responses_payload.input
+    if (
+        isinstance(input_items, list)
+        and len(input_items) > 1
+        and _websocket_input_item_type(input_items[-1]) == "compaction_trigger"
+        and responses_input_items_are_self_contained_fresh_replay(input_items[:-1])
+    ):
+        # A full compaction request does not need the cached upstream response.
+        # Keep the original history and trigger together on the wire.
         return None
     return _WebSocketContinuityAnchor(
         previous_response_id=previous_response_id,

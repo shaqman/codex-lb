@@ -26301,7 +26301,10 @@ async def test_prepare_websocket_response_create_request_does_not_infer_previous
 
 
 @pytest.mark.asyncio
-async def test_prepare_websocket_response_create_request_injects_anchor_for_codex_session_full_replay(monkeypatch):
+@pytest.mark.parametrize("compaction", [False, True])
+async def test_prepare_websocket_response_create_request_injects_anchor_for_codex_session_full_replay(
+    monkeypatch, compaction
+):
     request_logs = _RequestLogsRecorder()
     service = proxy_service.ProxyService(_repo_factory(request_logs))
     reserve_usage = AsyncMock(return_value=None)
@@ -26329,6 +26332,8 @@ async def test_prepare_websocket_response_create_request_injects_anchor_for_code
         {"type": "function_call_output", "call_id": "call_old", "output": "old output"},
     ]
     new_input: JsonValue = {"role": "user", "content": [{"type": "input_text", "text": "next question"}]}
+    if compaction:
+        new_input = {"type": "compaction_trigger"}
     continuity_state = proxy_service._WebSocketContinuityState(
         last_completed_input_count=len(historical_input),
         last_completed_response_id="resp_completed_anchor",
@@ -26358,6 +26363,11 @@ async def test_prepare_websocket_response_create_request_injects_anchor_for_code
     )
 
     upstream_payload = json.loads(prepared.text_data)
+    if compaction:
+        assert "previous_response_id" not in upstream_payload
+        assert upstream_payload["input"] == [*historical_input, new_input]
+        assert prepared.request_state.proxy_injected_previous_response_id is False
+        return
     assert upstream_payload["previous_response_id"] == "resp_completed_anchor"
     assert upstream_payload["input"] == [new_input]
     assert prepared.request_state.previous_response_id == "resp_completed_anchor"
